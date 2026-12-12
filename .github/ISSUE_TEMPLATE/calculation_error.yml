@@ -1,0 +1,19 @@
+name: 计算偏差
+description: 提交计算偏差
+title: "【计算偏差】"
+body:
+  - type: textarea
+    attributes:
+      label: 版本、地图、回合与阵容
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 实际值和预期值
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 推导或实测依据
+    validations:
+      required: true

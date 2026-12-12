@@ -1,0 +1,14 @@
+name: 功能建议
+description: 提交功能建议
+title: "【功能建议】"
+body:
+  - type: textarea
+    attributes:
+      label: 使用场景
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 希望怎样改进
+    validations:
+      required: true

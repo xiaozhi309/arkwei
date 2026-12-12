@@ -1,0 +1,19 @@
+name: 数据校正
+description: 提交数据校正
+title: "【数据校正】"
+body:
+  - type: textarea
+    attributes:
+      label: 条目及版本
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 当前值与修正值
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 来源链接
+    validations:
+      required: true

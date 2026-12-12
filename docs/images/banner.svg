@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 290">
+<rect width="1200" height="290" rx="16" fill="#0c1516"/>
+<defs><pattern id="tile" width="58" height="58" patternUnits="userSpaceOnUse"><rect x="2" y="2" width="54" height="54" rx="5" fill="#142729" stroke="#27514d"/></pattern></defs>
+<g transform="translate(786 -64) rotate(18 150 150)"><path d="M0 0H522V406H0Z" fill="url(#tile)"/><path fill="#20dcb1" d="M118 176h54v54h-54zM234 118h54v54h-54zM292 234h54v54h-54z"/><path fill="#95f2da" d="M176 176h54v54h-54zM234 176h54v54h-54z"/><path d="M130 203h130v60h56" fill="none" stroke="#091c19" stroke-width="5"/></g>
+<g font-family="sans-serif"><text x="64" y="73" font-size="22" letter-spacing="5" fill="#2ae2ba">ARKWEI  /  SEQUENCE 01</text><text x="58" y="171" font-size="78" font-weight="bold" letter-spacing="10" fill="#fff">构想预演</text><text x="64" y="235" font-size="25" fill="#d2e5e3">卫戍协议 · 规程　 /　 阵容模拟与站位寻优</text></g></svg>

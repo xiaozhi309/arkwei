@@ -1,0 +1,19 @@
+name: 页面异常
+description: 提交页面异常
+title: "【页面异常】"
+body:
+  - type: textarea
+    attributes:
+      label: 页面、版本和浏览器
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 复现步骤
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 实际现象与预期
+    validations:
+      required: true
