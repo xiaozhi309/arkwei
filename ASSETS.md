@@ -4,7 +4,11 @@
 
 - `assets/people`、`equipment`、`strategies`、`covenants` 等目录使用根据名称生成的 SVG 文字标识。战场缩略图由 `src/maps.mjs` 的格子数据绘制。颜色用于辅助辨认，部署规则以棋盘为准。
 - `docs/images` 包含项目横幅和公开版运行截图。截图内的游戏数据与文字沿用各自的权利条件。
-- 本版未附带游戏原画、头像、官方图标、原始地图截图或第三方字体文件。界面使用设备已有字体。
+- 源码仓库未附带游戏原画、头像、官方图标、原始地图截图或第三方字体文件。界面使用设备已有字体。
+
+## v1.1.0 离线包
+
+Release 中的 offline.zip 单独附带 382 张图片。干员头像来自 [StrongholdAssistant](https://github.com/LBEILC/StrongholdAssistant) 和 PRTS，装备、盟约、策略、战场与海嗣图片来自 ArkWei 项目素材目录。游戏美术归鹰角网络及相应权利人所有，不适用 Apache-2.0。详见离线包内的 ASSETS.md。
 
 ## 数据及许可边界
 

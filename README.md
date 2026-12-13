@@ -11,7 +11,7 @@
 
 ## 离线使用
 
-1. 从 [Releases](https://github.com/xiaozhi309/arkwei/releases/latest) 下载文件名中带有 **offline** 的 ZIP，完整解压。
+1. 下载 [ArkWei-v1.1.0-offline.zip](https://github.com/xiaozhi309/arkwei/releases/download/v1.1.0/ArkWei-v1.1.0-offline.zip) 并完整解压。这个离线包包含 382 张图片。GitHub 自动生成的 Source code 压缩包使用文字图标和地形示意图。
 2. 双击 `index.html`，用近期版本的 Chrome 或 Edge 打开。请把网页、脚本和 assets 文件夹放在一起。
 3. 选择一个阵容预设试算。换设备前，点击「导出配置」保存文件，在另一台设备上「导入配置」。
 
