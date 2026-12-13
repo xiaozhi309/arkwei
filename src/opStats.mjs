@@ -258,7 +258,7 @@ export function getMaxModuleLevel(tier, quality) {
 export function computeRegulationStats(opId, {
   quality = 'normal', cultivate = 'e2_60', potential = 1, moduleCode = null, moduleLevel = 0,
 } = {}) {
-  if (!Object.hasOwn(OP_STATS, opId)) return null;
+  if (!Object.prototype.hasOwnProperty.call(OP_STATS, opId)) return null;
   const op = OP_STATS[opId];
   const state = quality === 'elite' ? 'elite' : 'normal';
   const base = op[state];
@@ -278,7 +278,7 @@ export function computeRegulationStats(opId, {
   for (const [unlockedAt, key, delta] of op.pot.steps) {
     if (rank >= unlockedAt) pot[key] += delta;
   }
-  const factors = Object.hasOwn(CULTIVATE_PRESETS, cultivate) ? CULTIVATE_PRESETS[cultivate] : CULTIVATE_PRESETS.e2_60;
+  const factors = Object.prototype.hasOwnProperty.call(CULTIVATE_PRESETS, cultivate) ? CULTIVATE_PRESETS[cultivate] : CULTIVATE_PRESETS.e2_60;
   const final = { level: bare.level };
   for (const key of Object.keys(modifiers)) {
     const total = (bare[key] + pot[key] + mod[key]) * (factors[key] ?? 1);

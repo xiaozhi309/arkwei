@@ -130,9 +130,10 @@ export const AEGIR_OPERATOR_META = {
   },
   [AEGIR_CETSYR_ID]: {
     role: "调和鼓舞（与红蒂不叠加）",
-    summary: "S2 (普 65% / 精 80%) 菱形 13 格鼓舞；自带调和可享受并参与阿戈尔吞噬；与浊心斯卡蒂鼓舞取最高不叠加，且吟游者自身不受鼓舞影响。",
+    summary: "S2 提供 13 格攻击力鼓舞，S3 提供 21 格最大生命值鼓舞（普通 65% / 精锐 80%）。同类取最高，吟游者不受鼓舞。自带调和，可参与阿戈尔吞噬。",
     inspireRatios: {
       s2: { initial: 0.65, elite: 0.80, label: "S2 明日渺远不及" },
+      s3: { initial: 0.65, elite: 0.80, label: "S3 编织重构现世" },
     },
     defaultModule: "BAR-X",
   },
@@ -228,7 +229,7 @@ export function aegirGetOperator(opId) {
 }
 
 export function aegirGetOpStats(opId) {
-  return Object.hasOwn(OP_STATS, opId) ? OP_STATS[opId] : null;
+  return Object.prototype.hasOwnProperty.call(OP_STATS, opId) ? OP_STATS[opId] : null;
 }
 
 export function aegirGetEquipment(eqId) {
@@ -242,10 +243,11 @@ export function aegirGetBond(bondId) {
 export function aegirGetEquipStats(eqId, { frontEmpty = false, activeBondCount = 0 } = {}) {
   const eq = AEGIR_EQUIP_MAP.get(eqId);
   if (!eq || !Array.isArray(eq.effects)) {
-    return { atkPct: 0, hpPct: 0, aspd: 0, block: 0, sideAspd: 0 };
+    return { atkPct: 0, hpPct: 0, defPct: 0, aspd: 0, block: 0, sideAspd: 0 };
   }
   let atkPct = 0;
   let hpPct = 0;
+  let defPct = 0;
   let aspd = 0;
   let block = 0;
   let sideAspd = 0;
@@ -254,6 +256,7 @@ export function aegirGetEquipStats(eqId, { frontEmpty = false, activeBondCount =
     const p = eff.params || {};
     const k = p.key || "";
     if (k === "attr_common_global_buff") {
+      if (typeof p.def === "number") defPct += p.def;
       if (typeof p.atk === "number") atkPct += p.atk;
       if (typeof p.max_hp === "number") hpPct += p.max_hp;
       if (typeof p.attack_speed === "number") aspd += p.attack_speed;
@@ -291,7 +294,7 @@ export function aegirGetEquipStats(eqId, { frontEmpty = false, activeBondCount =
       if (typeof p.attack_speed === "number") sideAspd += p.attack_speed;
     }
   }
-  return { atkPct, hpPct, aspd, block, sideAspd };
+  return { atkPct, hpPct, defPct, aspd, block, sideAspd };
 }
 
 export function aegirEquipLabel(eqId) {
@@ -497,8 +500,8 @@ export function aegirCreateUnit(opId, overrides = {}) {
     zone: overrides.zone === "bench" ? "bench" : "board",
     x: Number.isInteger(overrides.x) ? overrides.x : null,
     y: Number.isInteger(overrides.y) ? overrides.y : null,
-    facing: Object.hasOwn(AEGIR_DIRECTIONS, overrides.facing) ? overrides.facing : "right",
-    cultivate: Object.hasOwn(CULTIVATE_PRESETS, overrides.cultivate) ? overrides.cultivate : "e2_60",
+    facing: Object.prototype.hasOwnProperty.call(AEGIR_DIRECTIONS, overrides.facing) ? overrides.facing : "right",
+    cultivate: Object.prototype.hasOwnProperty.call(CULTIVATE_PRESETS, overrides.cultivate) ? overrides.cultivate : "e2_60",
     potential: Number.isInteger(overrides.potential) ? Math.max(1, Math.min(6, overrides.potential)) : 1,
     moduleCode: overrides.moduleCode !== undefined ? overrides.moduleCode : defMod.moduleCode,
     moduleLevel: Number.isInteger(overrides.moduleLevel) ? overrides.moduleLevel : defMod.moduleLevel,

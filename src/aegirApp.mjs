@@ -1,3 +1,4 @@
+import { phoneView, setToolUrl } from "./toolShell.mjs";
 import { GAME_DATA } from "./data.mjs";
 import { BATTLEFIELD_MAPS, BATTLEFIELD_TERRAIN, getBattlefieldMap, mirrorBattlefield } from "./maps.mjs";
 import { CULTIVATE_PRESETS, OP_STATS, getMaxModuleLevel } from "./opStats.mjs";
@@ -213,8 +214,8 @@ export function normalizeAegirState(raw) {
       zone,
       x,
       y,
-      facing: Object.hasOwn(AEGIR_DIRECTIONS, item.facing) ? item.facing : "right",
-      cultivate: Object.hasOwn(CULTIVATE_PRESETS, item.cultivate) ? item.cultivate : "e2_60",
+      facing: Object.prototype.hasOwnProperty.call(AEGIR_DIRECTIONS, item.facing) ? item.facing : "right",
+      cultivate: Object.prototype.hasOwnProperty.call(CULTIVATE_PRESETS, item.cultivate) ? item.cultivate : "e2_60",
       potential: isCore ? aegirClampInt(item.potential, 1, 6, 1) : 1,
       moduleCode: validMod,
       moduleLevel: validMod ? aegirClampInt(item.moduleLevel, 0, maxModLv, 0) : 0,
@@ -244,14 +245,16 @@ export function normalizeAegirState(raw) {
     highCells,
     egirStacks: aegirClampInt(raw.egirStacks, 0, AEGIR_MAX_STACKS, 120),
     skillfulStacks: aegirClampInt(raw.skillfulStacks, 0, AEGIR_MAX_STACKS, 40),
+    deputStacks: aegirClampInt(raw.deputStacks, 0, AEGIR_MAX_STACKS, 0),
     steadStacks: aegirClampInt(raw.steadStacks, 0, AEGIR_MAX_STACKS, 0),
     kjeragStacks: aegirClampInt(raw.kjeragStacks, 0, 999, 0),
     victoriaStacks: aegirClampInt(raw.victoriaStacks, 0, 999, 0),
     cold: raw.cold === "none" ? "none" : "cold",
     raidStacks: aegirClampInt(raw.raidStacks, 0, AEGIR_MAX_STACKS, 0),
     strategyId: AEGIR_STRATEGY_MAP.has(raw.strategyId) ? raw.strategyId : "",
+    cetsyrSkill: raw.cetsyrSkill === "s3" ? "s3" : "s2",
     skadiSkill: raw.skadiSkill === "s3" ? "s3" : "s2",
-    globalCultivate: Object.hasOwn(CULTIVATE_PRESETS, raw.globalCultivate) ? raw.globalCultivate : "e2_60",
+    globalCultivate: Object.prototype.hasOwnProperty.call(CULTIVATE_PRESETS, raw.globalCultivate) ? raw.globalCultivate : "e2_60",
     targetUid: findClemntUid(units),
     seaborn: {
       enabled: Boolean(rawSeaborn.enabled),
@@ -857,6 +860,14 @@ if (typeof document !== "undefined") {
               </div>
             </div>
           </div>
+          <div class="aegir-ctrl-item aegir-skadi-capsule">
+            <span class="field-label">魔王设置</span>
+            <div class="aegir-skadi-row">
+              <div class="seg-group" role="group" aria-label="魔王技能">
+                ${["s2", "s3"].map(skill => `<button type="button" class="seg-btn ${aegirState.cetsyrSkill === skill ? "is-active" : ""}" aria-pressed="${aegirState.cetsyrSkill === skill}" data-action="set-cetsyr-skill" data-skill="${skill}" title="普通 65% · 精锐 80%">${skill === "s2" ? "S2 攻击" : "S3 生命"}</button>`).join("")}
+              </div>
+            </div>
+          </div>
         </div>
 
         ${renderPactControl(sim, "victoria")}
@@ -877,6 +888,10 @@ if (typeof document !== "undefined") {
                 <label class="aegir-inline-field" for="aegir-stead-num">
                   <span>坚守层数</span>
                   <input id="aegir-stead-num" type="number" class="input aegir-more-num" min="0" max="999" value="${aegirState.steadStacks}" data-num="steadStacks" />
+                </label>
+                <label class="aegir-inline-field" for="aegir-deput-num">
+                  <span>助力层数</span>
+                  <input id="aegir-deput-num" type="number" class="input aegir-more-num" min="0" max="999" value="${aegirState.deputStacks}" data-num="deputStacks" />
                 </label>
                 <div class="aegir-inline-field aegir-inline-select">
                   <span>全局默认练度</span>
@@ -938,7 +953,7 @@ if (typeof document !== "undefined") {
   }
 
   function renderBondPills(sim) {
-    const keys = ["egirShip", "skillfulShip", "kjeragShip", "victoriaShip", "steadShip", "suntShip", "maniShip", "docShip", "deputShip", "raidShip", "indomShip", "soloShip"];
+    const keys = ["egirShip", "skillfulShip", "kjeragShip", "victoriaShip", "steadShip", "suntShip", "maniShip", "docShip", "deputShip", "emptyShip", "raidShip", "indomShip", "soloShip"];
     const badges = keys.map((id) => {
       const bs = sim.bondStatus[id];
       if (!bs || (bs.count === 0 && id !== "egirShip" && id !== "skillfulShip")) return "";
@@ -1062,7 +1077,7 @@ if (typeof document !== "undefined") {
         const op = unit ? aegirGetOperator(unit.opId) : null;
         const hasSeaborn = !unit && aegirState.seaborn.enabled && aegirState.seaborn.x === x && aegirState.seaborn.y === y;
         const unitReport = unit ? sim.finalReports.get(unit.uid) : null;
-        const inInspire = Boolean(unit && ui.layers.auras && unitReport && unitReport.inspireReceived > 0);
+        const inInspire = Boolean(unit && ui.layers.auras && unitReport && (unitReport.inspireReceived > 0 || unitReport.hpInspireReceived > 0));
         const inSkillful = Boolean(unit && ui.layers.auras && unitReport && unitReport.hasSkillful);
         const isSelected = Boolean(unit && unit.uid === ui.selectedUid);
         const isHoverVictim = Boolean(hoveredVictims && unit && hoveredVictims.has(unit.uid));
@@ -1141,7 +1156,7 @@ if (typeof document !== "undefined") {
                 ? `歌蕾蒂娅换人 → ${row.replacedByName || ""}`
                 : `存活 (${aegirFormatNum(row.hpAfterPhaseB)} / ${aegirFormatNum(row.maxHp)} HP)`;
 
-        const tooltip = `${op.name} · ${statusSummary}${row.devourFinalAtk > 0 ? ` · 吞噬 +${aegirFormatNum(row.devourFinalAtk)}` : ""}${inInspire ? ` · 鼓舞 +${aegirFormatNum(unitReport.inspireReceived)}` : ""}`;
+        const tooltip = `${op.name} · ${statusSummary}${row.devourFinalAtk > 0 ? ` · 吞噬 +${aegirFormatNum(row.devourFinalAtk)}` : ""}${inInspire && unitReport.inspireReceived ? ` · 攻击鼓舞 +${aegirFormatNum(unitReport.inspireReceived)}` : ""}${inInspire && unitReport.hpInspireReceived ? ` · 生命鼓舞 +${aegirFormatNum(unitReport.hpInspireReceived)}` : ""}`;
 
         cellsHtml += `
           <div class="${cls}" data-action="cell-click" data-x="${x}" data-y="${y}" data-cell-uid="${escapeHtml(unit.uid)}"
@@ -1327,13 +1342,14 @@ if (typeof document !== "undefined") {
         ? "魔王鼓舞"
         : tr.inspireSourceKind === "skadi2"
           ? "红蒂鼓舞"
-          : (sim.cetsyrDetails?.length && !sim.skadiDetails?.length ? "魔王鼓舞" : "鼓舞加算");
+          : (sim.cetsyrSkill === "s2" && sim.cetsyrDetails?.length && !sim.skadiDetails?.length ? "魔王鼓舞" : "鼓舞加算");
       const inspireMathLines = inspireProviders.length
         ? inspireProviders.map((p) => {
             const stTxt = p.finalStatus === "survived" ? "存活" : p.finalStatus === "revived" ? "复活·吞噬清零" : "换上场·吞噬清零";
-            const isChosen = tr.inspireSourceUid === p.uid;
+            const isChosen = (p.inspireStat === "hp" ? tr.hpInspireSourceUid : tr.inspireSourceUid) === p.uid;
             const covers = p.unionTiles.has(`${tr.x},${tr.y}`);
             const tag = isChosen ? "生效·最高" : covers ? "覆盖·未叠加" : "未覆盖";
+            if (p.inspireStat === "hp") return `${escapeHtml(p.name)}(S3·${stTxt}) 最大生命 ${aegirFormatNum(p.inspireBase)} × ${aegirFormatPct(p.ratio)} = +${aegirFormatNum(p.inspireAmount)} 生命 [${tag}]`;
             return `${escapeHtml(p.name)}(${p.skill.toUpperCase()}·${stTxt}) (${aegirFormatNum(p.ownBareCultivatedAtk)}${p.victoriaAtk ? ` × (1 + ${aegirFormatPct(p.victoriaAtk)} 六维)` : ""} + ${aegirFormatNum(p.devourAtk)}) × ${aegirFormatPct(p.ratio)} = +${aegirFormatNum(p.inspireAmount)} [${tag}]`;
           }).join("；")
         : "场上无在场浊心斯卡蒂或魔王";
@@ -1369,6 +1385,7 @@ if (typeof document !== "undefined") {
         </div>
 
         <div class="aegir-capsule-row">
+          ${tr.hpInspireReceived ? `<span class="aegir-capsule is-mint">魔王 S3 · 最大生命 ${aegirFormatNum(tr.effectiveMaxHp)}（+${aegirFormatNum(tr.hpInspireReceived)}）</span>` : ""}
           <span class="aegir-capsule ${tr.hasSkillful ? "is-mint" : "is-muted"}">
             灵巧：${tr.hasSkillful ? `已覆盖 +${tr.skillfulAspdReceived} 速` : (sim.skillfulActive ? "未覆盖" : "未激活")}
           </span>
@@ -1412,7 +1429,7 @@ if (typeof document !== "undefined") {
       heroHtml = `
         <div class="aegir-dead-alert">
           <strong>克莱门莎在吞噬阶段被击倒${tu.finalStatus === "replaced" ? "并被整备区替补替换" : "且未能复活"}！</strong>
-          <p>请调整站位朝向、提高阿戈尔层数（提升血量扛过 5000 流失）、启用 6 阿戈尔复活，或直接点击「优化场上站位」。</p>
+          <p>请调整站位朝向、提高阿戈尔层数（增加生命上限）、启用 6 阿戈尔复活，或直接点击「优化场上站位」。</p>
         </div>
       `;
     } else {
@@ -1429,7 +1446,7 @@ if (typeof document !== "undefined") {
         <td class="col-name"><strong>${escapeHtml(r.name)}</strong></td>
         <td class="col-eat">${r.swallowedNames.length ? escapeHtml(r.swallowedNames.join("、")) : "—"}</td>
         <td class="col-num">${r.devourFinalAtk > 0 ? `+${aegirFormatNum(r.devourFinalAtk)}` : (r.phaseADevourAtk > 0 ? `<s title="阵亡清零">+${aegirFormatNum(r.phaseADevourAtk)}</s>` : "0")}</td>
-        <td class="col-hp">${aegirFormatNum(r.maxHp)}<small class="${r.damageTaken >= r.maxHp ? "text-danger" : ""}">-${aegirFormatNum(r.damageTaken)}</small></td>
+        <td class="col-hp">${aegirFormatNum(r.openingHp)}<small class="${r.phaseBStatus === "fallen" ? "text-danger" : ""}">-${aegirFormatNum(r.damageTaken)}</small>${r.hpInspireReceived ? `<small>开技 +${aegirFormatNum(r.hpInspireReceived)}</small>` : ""}</td>
         <td class="col-status">${renderStatusBadge(r)}</td>
       </tr>
     `).join("");
@@ -1442,6 +1459,7 @@ if (typeof document !== "undefined") {
             ${ui.showSettlement ? "▾ 收起吞噬与生死结算明细表" : "▸ 展开吞噬与生死结算明细表"}（${sim.settlementRows.length} 人）
           </button>
           ${ui.showSettlement ? `
+            <p class="bench-hint">开战层数固定 · 助力${sim.bondStatus.deputShip.active ? sim.deputStacks + " 层" : "未激活"} · 协防${sim.bondStatus.emptyShip.active ? "减伤 20%" : "未激活"}</p>
             <div class="aegir-table-scroll">
               <table class="aegir-table">
                 <thead>
@@ -1450,13 +1468,20 @@ if (typeof document !== "undefined") {
                     <th>干员</th>
                     <th>吞噬目标</th>
                     <th>吞噬攻</th>
-                    <th>血量/流失</th>
+                    <th>初始血量/伤害</th>
                     <th>归宿</th>
                   </tr>
                 </thead>
                 <tbody>${rowsHtml || '<tr><td colspan="6" class="aegir-empty-hint">暂无结算记录</td></tr>'}</tbody>
               </table>
             </div>
+            ${sim.settlementRows.filter(r => r.hitsTaken).map(r => `
+              <details class="aegir-hit-details">
+                <summary>${escapeHtml(r.name)} · 防御 ${aegirFormatNum(r.defense)} · 每口约 ${aegirFormatNum(r.hitDamage)}${r.moduleReviveHit ? " · 模组免死" : ""}</summary>
+                <div>逐口剩余生命　${r.hitHistory.map((hp, i) => (r.moduleReviveHit === i + 1 ? "免死后 " : "") + hp).join(" → ")}${r.hitsCancelled ? "（后续 " + r.hitsCancelled + " 次取消）" : ""}</div>
+                ${r.firstLifeStacks === null ? "" : `<div>首条命扛住全部 ${r.markedByUids.length} 口需 ${r.firstLifeStacks} 层阿戈尔</div>`}
+              </details>
+            `).join("")}
           ` : ""}
         </div>
       </section>
@@ -1644,7 +1669,7 @@ if (typeof document !== "undefined") {
     const bondFilter = ui.catalogBond;
     const coreOrder = new Map(AEGIR_CORE_IDS.map((id, i) => [id, i]));
 
-    let ops = GAME_DATA.operators.filter((op) => Object.hasOwn(OP_STATS, op.id));
+    let ops = GAME_DATA.operators.filter((op) => Object.prototype.hasOwnProperty.call(OP_STATS, op.id));
     if (bondFilter) {
       ops = ops.filter((op) => op.states.elite.bonds.includes(bondFilter) || op.states.initial.bonds.includes(bondFilter));
     }
@@ -1660,7 +1685,7 @@ if (typeof document !== "undefined") {
 
     if (q) {
       ops = GAME_DATA.operators.filter((op) => {
-        if (!Object.hasOwn(OP_STATS, op.id)) return false;
+        if (!Object.prototype.hasOwnProperty.call(OP_STATS, op.id)) return false;
         if (bondFilter && !op.states.elite.bonds.includes(bondFilter)) return false;
         const inName = op.name.toLowerCase().includes(q);
         const inAlias = (op.aliases || []).some((a) => a.toLowerCase().includes(q));
@@ -1947,6 +1972,7 @@ if (typeof document !== "undefined") {
       </div>
     `;
 
+    phoneView.board(renderApp, moveOrSwapUnit, null, () => drawDevourSvgOverlay(sim));
     const nextCatalog = document.getElementById("operator-catalog");
     if (nextCatalog) nextCatalog.scrollTop = catalogScroll;
     const nextBoardScroll = document.querySelector("#aegir-workspace-mount .board-scroll");
@@ -2020,7 +2046,7 @@ if (typeof document !== "undefined") {
       return;
     }
     if (key === "globalCultivate") {
-      aegirState.globalCultivate = Object.hasOwn(CULTIVATE_PRESETS, value) ? value : "e2_60";
+      aegirState.globalCultivate = Object.prototype.hasOwnProperty.call(CULTIVATE_PRESETS, value) ? value : "e2_60";
       for (const u of aegirState.units) u.cultivate = aegirState.globalCultivate;
       ui.activePresetId = "";
       ui.optNotice = "";
@@ -2154,6 +2180,8 @@ if (typeof document !== "undefined") {
       suppressClick = false;
       if (event.target.closest(".facing-badge, .chip-remove, [data-db-ref]") || ui.terrainEditMode) return;
       const cell = event.target.closest("[data-drag-uid], [data-drag-op], [data-drag-seaborn]");
+      if (phoneView.media?.matches && event.pointerType === "touch" &&
+        (cell?.dataset.dragOp || (cell?.dataset.dragUid && !phoneView.drag && !phoneView.moving))) return;
       if (!cell || (cell.dataset.dragOp && event.pointerType === "touch" && !event.target.closest(".catalog-avatar"))) return;
       pointer = { cell, id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY };
     });
@@ -2215,6 +2243,7 @@ if (typeof document !== "undefined") {
       const btn = e.target.closest("[data-action]");
       if (!btn) return;
       const action = btn.dataset.action;
+      if (phoneView.panel && ["load-preset", "load-saved-preset"].includes(action)) phoneView.close();
 
       if (action === "dismiss-toast") {
         ui.toast = "";
@@ -2276,6 +2305,7 @@ if (typeof document !== "undefined") {
           return;
         }
 
+        if (phoneView.tapCell(btn, cx, cy, moveOrSwapUnit)) return;
         if (btn.dataset.cellUid) {
           ui.selectedUid = btn.dataset.cellUid;
           renderApp();
@@ -2316,7 +2346,7 @@ if (typeof document !== "undefined") {
         try {
           const token = encodeAegirShareConfig(aegirState);
           const url = location.protocol === "file:" ? `https://arkwei.yinkuns7.top/aegir.html#cfg=${token}` : `${window.location.origin}${window.location.pathname}#cfg=${token}`;
-          window.history.replaceState(null, "", `#cfg=${token}`);
+          setToolUrl(`#cfg=${token}`);
           if (navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(url).then(
               () => showToast("已复制阿戈尔配置分享链接！"),
@@ -2400,8 +2430,9 @@ if (typeof document !== "undefined") {
         ui.optNotice = "";
         commitState();
         renderApp();
-      } else if (action === "set-skadi-skill") {
-        aegirState.skadiSkill = btn.dataset.skill === "s3" ? "s3" : "s2";
+      } else if (action === "set-skadi-skill" || action === "set-cetsyr-skill") {
+        const field = action === "set-skadi-skill" ? "skadiSkill" : "cetsyrSkill";
+        aegirState[field] = btn.dataset.skill === "s3" ? "s3" : "s2";
         ui.activePresetId = "";
         commitState();
         renderApp();
@@ -2419,7 +2450,7 @@ if (typeof document !== "undefined") {
         renderApp();
       } else if (action === "toggle-layer") {
         const layer = btn.dataset.layer;
-        if (Object.hasOwn(ui.layers, layer)) {
+        if (Object.prototype.hasOwnProperty.call(ui.layers, layer)) {
           ui.layers[layer] = !ui.layers[layer];
           renderApp();
         }
@@ -2570,7 +2601,7 @@ if (typeof document !== "undefined") {
       } else if (action === "unit-facing") {
         const u = aegirState.units.find((x) => x.uid === ui.selectedUid);
         if (!u) return;
-        u.facing = Object.hasOwn(AEGIR_DIRECTIONS, btn.dataset.facing) ? btn.dataset.facing : "right";
+        u.facing = Object.prototype.hasOwnProperty.call(AEGIR_DIRECTIONS, btn.dataset.facing) ? btn.dataset.facing : "right";
         ui.activePresetId = "";
         commitState();
         renderApp();
@@ -2652,7 +2683,9 @@ if (typeof document !== "undefined") {
         const catalog = document.getElementById("operator-catalog");
         if (catalog) catalog.scrollTop = 0;
       } else if (action === "add-operator") {
-        addOperatorToLineup(btn.dataset.op, null);
+        const cell = phoneView.cell;
+        if (phoneView.panel) phoneView.close();
+        addOperatorToLineup(btn.dataset.op, cell);
       }
     });
 

@@ -1,3 +1,4 @@
+import { phoneView, phoneButton, phoneRow, setToolUrl } from "./toolShell.mjs";
 import { GAME_DATA } from "./data.mjs";
 import { OP_STATS, CULTIVATE_PRESETS, computeRegulationStats, getMaxModuleLevel } from "./opStats.mjs";
 import {
@@ -86,7 +87,7 @@ export function parseDbHash(hash = "") {
 
 export function formatDbHash(type, id) {
   if (type && typeof type === "object") ({ type, id } = type);
-  return Object.hasOwn(DB_HALLS, type) && typeof id === "string" && id.trim()
+  return Object.prototype.hasOwnProperty.call(DB_HALLS, type) && typeof id === "string" && id.trim()
     ? `#${type}=${encodeURIComponent(id)}`
     : "";
 }
@@ -258,7 +259,7 @@ function dbRoundNumber(value) {
 }
 
 export function computeBondSandbox(bondId, layers = 0) {
-  const bond = Object.hasOwn(DB_BONDS_EXTRA, bondId) ? DB_BONDS_EXTRA[bondId] : null;
+  const bond = Object.prototype.hasOwnProperty.call(DB_BONDS_EXTRA, bondId) ? DB_BONDS_EXTRA[bondId] : null;
   if (!bond?.stackable) return null;
   const requested = Number(layers);
   const count = Number.isFinite(requested) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.trunc(requested))) : 0;
@@ -321,7 +322,7 @@ export function computeBondSandbox(bondId, layers = 0) {
     }
     case "investShip": {
       const ranks = effects.map(({ params }) => params);
-      addMetric("获得时特质触发次数", ranks.filter(({ layer }) => count >= layer).at(-1).count, " 次");
+      addMetric("获得时特质触发次数", ranks.filter(({ layer }) => count >= layer).slice(-1)[0].count, " 次");
       milestone(ranks[1].layer, "获得时特质每次触发 3 次");
       break;
     }
@@ -333,7 +334,7 @@ export function computeBondSandbox(bondId, layers = 0) {
 }
 
 export function renderRangeGridHtml(range) {
-  if (!Object.hasOwn(RANGE_SHAPES, range)) return '<p class="db-muted">暂无攻击范围记录</p>';
+  if (!Object.prototype.hasOwnProperty.call(RANGE_SHAPES, range)) return '<p class="db-muted">暂无攻击范围记录</p>';
   const points = RANGE_SHAPES[range];
   const minX = Math.min(0, ...points.map(([x]) => x));
   const maxX = Math.max(0, ...points.map(([x]) => x));
@@ -481,7 +482,7 @@ function dbBondThreshold(bond) {
   const { minimum, sandbox } = bond;
   if (bond.id === "visiShip") return `${minimum} 人 · ${sandbox.thresholds.join(" / ")} 层`;
   if (sandbox.thresholdType === "STACK_COUNT") {
-    return `${minimum} 人 / ${sandbox.thresholds.at(-1)} 层`;
+    return `${minimum} 人 / ${sandbox.thresholds.slice(-1)[0]} 层`;
   }
   const thresholds = sandbox.thresholds.filter((level) => level > 0);
   return `${(thresholds.length ? thresholds : [minimum]).join(" / ")} 人`;
@@ -951,7 +952,7 @@ function dbActiveItem(route) {
   if (route.type === "op") return dbOperatorById.get(route.id);
   if (route.type === "equip") return dbEquipmentByVariant.get(route.id);
   const records = route.type === "bond" ? DB_BONDS_EXTRA : DB_STRATEGIES_EXTRA;
-  return Object.hasOwn(records, route.id) ? records[route.id] : null;
+  return Object.prototype.hasOwnProperty.call(records, route.id) ? records[route.id] : null;
 }
 
 function dbTrackImages(surface) {
@@ -1221,7 +1222,7 @@ function dbInit() {
   function stepItem(offset) {
     const items = results[state.hall];
     const index = items.findIndex((item) => dbItemId(item) === state.route?.id);
-    if (index === -1) return offset < 0 ? items.at(-1) : items[0];
+    if (index === -1) return offset < 0 ? items.slice(-1)[0] : items[0];
     return items[index + offset];
   }
 
@@ -1233,7 +1234,23 @@ function dbInit() {
     });
   }
 
+  function phoneFilters() {
+    root.querySelector(".phone-filter")?.remove();
+    if (!phoneView.bind(phoneFilters)) return;
+    const entries = Object.entries(hallFilters[state.hall]);
+    const count = entries.filter(([key, value]) => key !== "sort" && (Array.isArray(value) ? value.length : value)).length;
+    const filter = phoneView.sheet(count ? "筛选 · " + count : "筛选", "#db-filters", "筛选条件");
+    const reset = phoneButton("重置", () => {
+      hallFilters[state.hall] = {};
+      renderFilters();
+      renderResults();
+    });
+    filterPanel.before(phoneRow("phone-filter", filter, reset));
+    phoneView.restore();
+  }
+
   function renderResults() {
+    phoneFilters();
     results = Object.fromEntries(Object.entries(DB_FILTERS).map(([type, filter]) => [type, filter({
       ...hallFilters[type], query: state.query, quality: state.quality,
     })]));
@@ -1286,7 +1303,7 @@ function dbInit() {
     const canonicalHash = formatDbHash(route);
     if (window.location.hash !== canonicalHash) {
       if (requested.type === "equip" && item.advancedId === requested.id) detail.upgrade(item, true);
-      window.history.replaceState(null, "", canonicalHash);
+      setToolUrl(canonicalHash);
     }
     if (dialog.open && state.route?.type === route.type && state.route.id === route.id) {
       return;
@@ -1301,7 +1318,7 @@ function dbInit() {
 
   function navigate(route) {
     const hash = formatDbHash(route);
-    if (window.location.hash !== hash) window.history.pushState(null, "", hash);
+    if (window.location.hash !== hash) setToolUrl(hash, true);
     syncRoute();
   }
 
@@ -1403,7 +1420,7 @@ function dbInit() {
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
     if (state.route && formatDbHash(state.route) === window.location.hash) {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      setToolUrl(window.location.pathname + window.location.search);
     }
     state.route = null;
     const focus = opener?.isConnected ? opener : root.querySelector(`[data-db-hall="${state.hall}"]`);

@@ -88,7 +88,7 @@ export function normalizeState(raw) {
       zone,
       x: hasPosition ? x : null,
       y: hasPosition ? y : null,
-      facing: Object.hasOwn(DIRECTIONS, unit.facing) ? unit.facing : "right",
+      facing: Object.prototype.hasOwnProperty.call(DIRECTIONS, unit.facing) ? unit.facing : "right",
       equipment: Array.isArray(unit.equipment) ? unit.equipment.filter((id) => getEquipment(id)) : [],
       customEvents: normalizeEvents(unit.customEvents),
       ...(salePrice === null ? {} : { salePrice }),
@@ -142,7 +142,7 @@ function migrateLegacyBoard(state) {
 }
 
 export function readConfiguration(parsed) {
-  if (Object.hasOwn(configRecord(parsed), "version")) {
+  if (Object.prototype.hasOwnProperty.call(configRecord(parsed), "version")) {
     if (parsed.version === CONFIG_VERSION) return normalizeState(parsed.state);
     if (parsed.version === 1) return normalizeState(migrateLegacyBoard(parsed.state));
     throw new Error("Unsupported configuration version");

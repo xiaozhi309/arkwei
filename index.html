@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=ab670a399bb6" />
+  <link rel="stylesheet" href="./styles.css?v=e86d994fa292" />
 </head>
 <body>
   <div id="app">
@@ -182,14 +182,14 @@
       </div>
     </div>
   </dialog>
-  <a class="btn feedback-open" href="https://github.com/xiaozhi309/arkwei/issues/new/choose" target="_blank" rel="noopener noreferrer">问题反馈</a>
-  <script data-db-source="./db-bundle.js?v=5dbeac2ad0cb">
+  <a id="feedback-open" class="btn feedback-open" href="https://github.com/xiaozhi309/arkwei/issues/new/choose" target="_blank" rel="noopener noreferrer">问题反馈</a>
+  <script data-db-source="./db-bundle.js?v=85377a608eba">
     const entry = document.createElement("script");
     if (location.protocol !== "file:" && new URLSearchParams(location.search).has("dev")) {
       entry.type = "module";
       entry.src = "./src/app.mjs";
     } else {
-      entry.src = "./bundle.js?v=a4c9721fdbfe";
+      entry.defer = true; entry.src = "./bundle.js?v=6321362e30d6";
     }
     document.body.append(entry);
   </script>

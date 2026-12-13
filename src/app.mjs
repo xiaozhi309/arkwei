@@ -1,3 +1,4 @@
+import { phoneView, setToolUrl, openTool } from "./toolShell.mjs";
 import { GAME_DATA } from "./data.mjs";
 import { BATTLEFIELD_MAPS, BATTLEFIELD_TERRAIN, getBattlefieldMap, mirrorBattlefield } from "./maps.mjs";
 import {
@@ -272,7 +273,7 @@ function consumeStackDbRequest({ reloadWorkspace = false } = {}) {
   if (fromHash) {
     const url = new URL(window.location.href);
     url.hash = "";
-    window.history.replaceState(window.history.state, "", url.href);
+    setToolUrl(url.href);
   }
   return true;
 }
@@ -290,7 +291,7 @@ function finishSharedSession(saveLocally) {
   try {
     const url = new URL(window.location.href);
     url.hash = "";
-    window.history.replaceState(null, "", url.href);
+    setToolUrl(url.href);
   } catch (_) {
     window.location.hash = "";
   }
@@ -1578,6 +1579,7 @@ export function renderApp(preserveInputDraft = false) {
     </main>
   `;
 
+  phoneView.board(renderApp, moveOrSwapUnit, sim.round);
   document.getElementById("operator-catalog").scrollTop = catalogScroll;
   root.querySelector(".board-scroll").scrollLeft = boardScroll;
   root.querySelector(".col-inspector").scrollTop = inspectorScroll;
@@ -1699,6 +1701,8 @@ function bindBoardDrag(root) {
     suppressClick = false;
     if (event.target.closest(".facing-badge, .chip-remove, .db-ref-link") || uiState.terrainEditMode) return;
     const cell = event.target.closest("[data-drag-uid], [data-drag-op]");
+    if (phoneView.media?.matches && event.pointerType === "touch" &&
+        (cell?.dataset.dragOp || (cell?.dataset.dragUid && !phoneView.drag && !phoneView.moving))) return;
     if (!cell || (cell.dataset.dragOp && event.pointerType === "touch" && !event.target.closest(".catalog-avatar"))) return;
     pointer = { cell, id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY };
   });
@@ -1835,7 +1839,7 @@ function bindEvents() {
       return;
     }
     if (key === "includePrep") appState.globalEvents[key] = value === "true";
-    else if (Object.hasOwn(appState.rules, key)) appState.rules[key] = value;
+    else if (Object.prototype.hasOwnProperty.call(appState.rules, key)) appState.rules[key] = value;
     else if (key === "capJumpMode") appState[key] = value === "true";
     else appState[key] = value;
     uiState.optMessage = "";
@@ -1920,6 +1924,7 @@ function bindEvents() {
     }
 
     if (action === "load-preset") {
+      if (phoneView.panel) phoneView.close();
       const preset = findPreset(actionEl.dataset.preset);
       if (preset) {
         appState = normalizeState(preset.state);
@@ -2037,6 +2042,7 @@ function bindEvents() {
       }
 
       if (!isUsableCell(x, y)) return;
+      if (phoneView.tapCell(actionEl, x, y, moveOrSwapUnit)) return;
       uiState.selectedUid = actionEl.dataset.uid || "";
       renderApp();
       document.querySelector(`.board-cell[data-x="${x}"][data-y="${y}"] .cell-hit`)?.focus({ preventScroll: true });
@@ -2182,7 +2188,9 @@ function bindEvents() {
     }
 
     if (action === "add-operator") {
-      addOperatorToLineup(actionEl.dataset.op);
+      const cell = phoneView.cell;
+      if (phoneView.panel) phoneView.close();
+      addOperatorToLineup(actionEl.dataset.op, cell);
       return;
     }
 

@@ -15,6 +15,7 @@ import {
   AEGIR_DIRECTIONS,
   AEGIR_EQUIP_MAP,
   AEGIR_GHOST2_ID,
+  AEGIR_GHOST_ID, AEGIR_SKADI_ID, AEGIR_CUTTLE_ID, AEGIR_GLADY_ID,
   AEGIR_ISOMORPHISM_ID,
   AEGIR_PITH_ID,
   AEGIR_MAX_POPULATION,
@@ -87,9 +88,9 @@ function resolveUnitBaseData(rawUnit, globalCultivate) {
   const statQuality = quality === "elite" ? "elite" : "normal";
   const isCore = AEGIR_CORE_SET.has(op.id);
   const isConfigurable = AEGIR_CONFIGURABLE_SET.has(op.id);
-  const cultivate = Object.hasOwn(CULTIVATE_PRESETS, rawUnit.cultivate)
+  const cultivate = Object.prototype.hasOwnProperty.call(CULTIVATE_PRESETS, rawUnit.cultivate)
     ? rawUnit.cultivate
-    : (Object.hasOwn(CULTIVATE_PRESETS, globalCultivate) ? globalCultivate : "e2_60");
+    : (Object.prototype.hasOwnProperty.call(CULTIVATE_PRESETS, globalCultivate) ? globalCultivate : "e2_60");
   const potential = isConfigurable ? aegirClampInt(rawUnit.potential, 1, 6, 1) : 1;
   const maxModLv = getMaxModuleLevel(op.tier, statQuality);
   const moduleCode = isConfigurable && maxModLv > 0 ? (rawUnit.moduleCode ?? null) : null;
@@ -119,7 +120,7 @@ function resolveUnitBaseData(rawUnit, globalCultivate) {
     zone: rawUnit.zone === "bench" ? "bench" : "board",
     x: Number.isInteger(rawUnit.x) ? rawUnit.x : null,
     y: Number.isInteger(rawUnit.y) ? rawUnit.y : null,
-    facing: Object.hasOwn(AEGIR_DIRECTIONS, rawUnit.facing) ? rawUnit.facing : "right",
+    facing: Object.prototype.hasOwnProperty.call(AEGIR_DIRECTIONS, rawUnit.facing) ? rawUnit.facing : "right",
     cultivate,
     potential,
     moduleCode,
@@ -374,20 +375,27 @@ export function computeAegirClemntDps(sim) {
  * Deterministic 4-phase Aegir Combat & Positioning Simulation Engine.
  * Complexity: O(N^2) with N <= 9 (microseconds per evaluation).
  */
+const abyssalHunters = new Set([
+  AEGIR_GHOST_ID, AEGIR_GHOST2_ID, AEGIR_SKADI_ID,
+  AEGIR_CUTTLE_ID, AEGIR_GLADY_ID, AEGIR_ULPIA_ID,
+]);
+
 export function simulateAegir(rawState) {
   const boardMeta = aegirGetBoardMeta(rawState || {});
   const { cols, rows } = boardMeta;
   const maxPopulation = aegirClampInt(rawState?.maxPopulation, 1, AEGIR_MAX_POPULATION, AEGIR_MAX_POPULATION);
   const egirStacks = aegirClampInt(rawState?.egirStacks, 0, AEGIR_MAX_STACKS, 120);
   const skillfulStacks = aegirClampInt(rawState?.skillfulStacks, 0, AEGIR_MAX_STACKS, 40);
+  const deputStacks = aegirClampInt(rawState?.deputStacks, 0, AEGIR_MAX_STACKS, 0);
   const steadStacks = aegirClampInt(rawState?.steadStacks, 0, AEGIR_MAX_STACKS, 0);
   const raidStacks = aegirClampInt(rawState?.raidStacks, 0, AEGIR_MAX_STACKS, 0);
   const kjeragStacks = aegirClampInt(rawState?.kjeragStacks, 0, 999, 0);
   const victoriaStacks = aegirClampInt(rawState?.victoriaStacks, 0, 999, 0);
   const cold = rawState?.cold === "none" ? "none" : "cold";
   const strategyId = AEGIR_STRATEGY_MAP.has(rawState?.strategyId) ? rawState.strategyId : "";
+  const cetsyrSkill = rawState?.cetsyrSkill === "s3" ? "s3" : "s2";
   const skadiSkill = rawState?.skadiSkill === "s3" ? "s3" : "s2";
-  const globalCultivate = Object.hasOwn(CULTIVATE_PRESETS, rawState?.globalCultivate)
+  const globalCultivate = Object.prototype.hasOwnProperty.call(CULTIVATE_PRESETS, rawState?.globalCultivate)
     ? rawState.globalCultivate
     : "e2_60";
   const seabornCfg = rawState?.seaborn || {};
@@ -544,15 +552,28 @@ export function simulateAegir(rawState) {
   }
 
   // =========================================================================
-  // PHASE B: Battle-Start Max HP & 5000 Physical HP-Loss Survival
+  // Phase B uses one battle-start snapshot for every mark, including lethal hits.
   // =========================================================================
   const amiyaBonus = strategyId === "band_amiya"
     ? (activeBondCount >= 5 ? 0.40 : activeBondCount === 4 ? 0.30 : activeBondCount === 3 ? 0.20 : 0)
     : 0;
   const ioletaBonus = strategyId === "band_ioleta" ? 0.10 * eliteBoardCount : 0;
 
+  const supportDef = bondStatus.deputShip.active ? .15 + .012 * deputStacks : 0;
+  const damageScale = bondStatus.emptyShip.active ? .8 : 1;
+  // Only elite Specter the Unchained has the second talent. Copies do not stack.
+  let hunterHp = 0;
+  for (const u of boardUnits) {
+    if (u.opId === AEGIR_GHOST2_ID && u.quality === "elite") {
+      hunterHp = Math.max(hunterHp, u.potential >= 5 ? .23 : .20);
+    }
+  }
+
   function computeUnitMaxHp(u, frontEmpty) {
     const hpSources = [];
+    let defPct = supportDef;
+    if (u.opId === AEGIR_GHOST_ID) hpSources.push({ label: "幽灵鲨天赋", value: u.potential >= 5 ? .12 : .10 });
+    if (hunterHp && abyssalHunters.has(u.opId)) hpSources.push({ label: "归溟幽灵鲨天赋", value: hunterHp });
     if (u.opId === AEGIR_PITH_ID) hpSources.push({ label: "优等生特质", value: u.quality === "elite" ? .4 : .2 });
     const egirHpPct = egirActive && u.isAegir ? 0.35 + 0.01 * egirStacks : 0;
     if (egirHpPct > 0) hpSources.push({ label: `阿戈尔(${egirStacks}层)`, value: egirHpPct });
@@ -572,24 +593,31 @@ export function simulateAegir(rawState) {
 
     for (const eqId of u.equipment) {
       const es = aegirGetEquipStats(eqId, { frontEmpty, activeBondCount });
+      defPct += es.defPct;
       if (es.hpPct !== 0) {
         hpSources.push({ label: aegirEquipLabel(eqId), value: es.hpPct });
       }
     }
 
     const totalHpPct = hpSources.reduce((s, item) => s + item.value, 0);
-    const baseHpWithCultivate = u.computed.final.hp;
-    const maxHp = Math.max(1, Math.round(baseHpWithCultivate * Math.max(0.1, 1 + totalHpPct)));
-    return { hpSources, totalHpPct, maxHp };
+    // Keep fractional stats through the lethal comparison. Round for display only.
+    const { bare, pot, mod, cultivate } = u.computed;
+    const baseHp = (bare.hp + pot.hp + mod.hp) * cultivate.hp;
+    const defense = (bare.def + pot.def + mod.def) * cultivate.def * (1 + defPct);
+    const hitDamage = Math.max(AEGIR_DEVOUR_DAMAGE * .05, AEGIR_DEVOUR_DAMAGE - defense) * damageScale;
+    const openingHp = Math.max(1, baseHp * Math.max(.1, 1 + totalHpPct));
+    const marks = u.markedByUids?.length ?? 0;
+    const firstLifeStacks = marks && egirActive && u.isAegir
+      ? Math.max(0, Math.floor(100 * (marks * hitDamage / baseHp - (1 + totalHpPct - egirHpPct) - .35) + 1e-8) + 1)
+      : null;
+    return { hpSources, totalHpPct, maxHp: Math.round(openingHp), openingHp, defense, hitDamage, firstLifeStacks };
   }
 
   for (const u of boardUnits) {
-    const frontEmpty = !getFrontUnit(u);
-    const { hpSources, totalHpPct, maxHp } = computeUnitMaxHp(u, frontEmpty);
-    u.hpSources = hpSources;
-    u.totalHpPct = totalHpPct;
-    u.maxHp = maxHp;
-    u.hpAfterPhaseB = maxHp;
+    Object.assign(u, computeUnitMaxHp(u, !getFrontUnit(u)));
+    u.hpAfterPhaseB = u.openingHp;
+    u.hitHistory = [];
+    u.moduleRevived = false;
     u.damageTaken = 0;
     u.hitsTaken = 0;
     u.hitsCancelled = 0;
@@ -606,10 +634,18 @@ export function simulateAegir(rawState) {
       continue;
     }
     target.hitsTaken += 1;
-    target.damageTaken += AEGIR_DEVOUR_DAMAGE;
-    target.hpAfterPhaseB -= AEGIR_DEVOUR_DAMAGE;
-    if (target.hpAfterPhaseB <= 0) {
-      if (target.opId === AEGIR_GHOST2_ID) {
+    target.damageTaken += target.hitDamage;
+    target.hpAfterPhaseB -= target.hitDamage;
+    if (target.hpAfterPhaseB <= 1e-8) {
+      target.hpAfterPhaseB = 0;
+      if (target.opId === AEGIR_SKADI_ID && target.moduleCode === "DRE-Y" &&
+          target.computed.moduleLevel > 0 && !target.moduleRevived) {
+        // Prevent retreat once. Later simultaneous marks still hit this unit.
+        target.moduleRevived = true;
+        target.moduleReviveHit = target.hitsTaken;
+        target.maxHp = Math.round(target.openingHp * .4);
+        target.hpAfterPhaseB = target.openingHp * .4;
+      } else if (target.opId === AEGIR_GHOST2_ID) {
         target.phaseBStatus = "substitute";
       } else {
         fallCounter += 1;
@@ -617,6 +653,11 @@ export function simulateAegir(rawState) {
         target.fallOrder = fallCounter;
       }
     }
+    target.hitHistory.push(Math.round(target.hpAfterPhaseB));
+  }
+  for (const u of boardUnits) {
+    u.hpAfterPhaseB = Math.round(u.hpAfterPhaseB);
+    u.damageTaken = Math.round(u.damageTaken);
   }
 
   const totalFallenCount = fallCounter;
@@ -785,9 +826,9 @@ export function simulateAegir(rawState) {
   //          Skillful, Traits & Totals
   // =========================================================================
 
-  // 1. Bard Inspire Providers: Skadi Alter (+ Bound Seaborn) & Civilight (魔王 S2)
+  // 1. Bard Inspire Providers: Skadi Alter (+ Bound Seaborn) & Civilight (魔王 S2/S3)
   // Seaborn MUST be on field if and only if Skadi Alter is active on field!
-  // Multiple inspire sources NEVER stack (take single maximum); Bards never receive inspire.
+  // Inspire sources for the same stat never stack (take single maximum); Bards never receive inspire.
   const activeSkadis = activeUnits.filter((u) => u.opId === AEGIR_SKADI2_ID);
   const activeCetsyrs = activeUnits.filter((u) => u.opId === AEGIR_CETSYR_ID);
   const inspireCoverage = new Set();
@@ -925,11 +966,21 @@ export function simulateAegir(rawState) {
 
   for (const cetsyr of activeCetsyrs) {
     const ownBareCultivatedAtk = cetsyr.computed.final.atk;
-    const cetsyrInspireBase = ownBareCultivatedAtk * (1 + cetsyr.victoriaAtk) + cetsyr.finalDevourAtk;
-    const skillCfg = AEGIR_OPERATOR_META[AEGIR_CETSYR_ID].inspireRatios.s2;
+    const hpSkill = cetsyrSkill === "s3";
+    const cetsyrInspireBase = hpSkill ? cetsyr.maxHp : ownBareCultivatedAtk * (1 + cetsyr.victoriaAtk) + cetsyr.finalDevourAtk;
+    const skillCfg = AEGIR_OPERATOR_META[AEGIR_CETSYR_ID].inspireRatios[cetsyrSkill];
     const ratio = cetsyr.quality === "elite" ? skillCfg.elite : skillCfg.initial;
     const inspireAmount = cetsyrInspireBase * ratio;
     const bodyTiles = getDiamondTiles(cetsyr.x, cetsyr.y, AEGIR_BARD_RADIUS, cols, rows);
+    // S3 adds the eight (±1, ±2) and (±2, ±1) tiles to the S2 diamond.
+    if (hpSkill) {
+      for (const dx of [-2, -1, 1, 2]) {
+        for (const dy of [-2, -1, 1, 2]) {
+          const x = cetsyr.x + dx, y = cetsyr.y + dy;
+          if (Math.abs(dx) !== Math.abs(dy) && x >= 0 && x < cols && y >= 0 && y < rows) bodyTiles.add(`${x},${y}`);
+        }
+      }
+    }
     for (const t of bodyTiles) inspireCoverage.add(t);
     const detail = {
       kind: "cetsyr",
@@ -938,7 +989,8 @@ export function simulateAegir(rawState) {
       x: cetsyr.x,
       y: cetsyr.y,
       finalStatus: cetsyr.finalStatus,
-      skill: "s2",
+      skill: cetsyrSkill,
+      inspireStat: hpSkill ? "hp" : "atk",
       skillLabel: skillCfg.label,
       ratio,
       ownBareCultivatedAtk,
@@ -1067,7 +1119,9 @@ export function simulateAegir(rawState) {
     const ownPanelAtk = basePanelAtk * (1 + totalAtkPct);
 
     // Inspire: take the single highest Bard source (Skadi Alter / Civilight) covering u.
-    // Inspire effects NEVER stack (neither Skadi2+Skadi2 nor Skadi2+Civilight), and Bards never receive inspire.
+    // Skill bonuses apply after devour. Keep phase B health separate from combat health.
+    let hpInspireReceived = 0;
+    let hpInspireSourceUid = null;
     let inspireReceived = 0;
     let inspireSourceUid = null;
     let inspireSourceName = null;
@@ -1078,6 +1132,13 @@ export function simulateAegir(rawState) {
       for (const provider of inspireProviders) {
         if (provider.uid === u.uid) continue;
         if (provider.unionTiles.has(uKey)) {
+          if (provider.inspireStat === "hp") {
+            if (provider.inspireAmount > hpInspireReceived) {
+              hpInspireReceived = provider.inspireAmount;
+              hpInspireSourceUid = provider.uid;
+            }
+            continue;
+          }
           inspireOverlapCount += 1;
           if (provider.inspireAmount > inspireReceived) {
             inspireReceived = provider.inspireAmount;
@@ -1164,6 +1225,9 @@ export function simulateAegir(rawState) {
       finalStatus: u.finalStatus,
       activeOnField: true,
       maxHp: u.maxHp,
+      effectiveMaxHp: u.maxHp + hpInspireReceived,
+      hpInspireReceived,
+      hpInspireSourceUid,
       hpAfterPhaseB: u.hpAfterPhaseB,
       damageTaken: u.damageTaken,
       hitsTaken: u.hitsTaken,
@@ -1254,6 +1318,13 @@ export function simulateAegir(rawState) {
       phaseADevourAtk: u.phaseADevourAtk || 0,
       devourFinalAtk: u.finalDevourAtk || 0,
       maxHp: u.maxHp || 0,
+      openingHp: Math.round(u.openingHp ?? u.maxHp),
+      defense: u.defense,
+      hitDamage: u.hitDamage,
+      moduleReviveHit: u.moduleReviveHit,
+      firstLifeStacks: u.firstLifeStacks,
+      hitHistory: u.hitHistory || [],
+      hpInspireReceived: report?.hpInspireReceived ?? 0,
       damageTaken: u.damageTaken || 0,
       hpAfterPhaseB: u.hpAfterPhaseB ?? 0,
       hitsTaken: u.hitsTaken || 0,
@@ -1291,9 +1362,11 @@ export function simulateAegir(rawState) {
     egirStacks,
     skillfulStacks,
     steadStacks,
+    deputStacks,
     raidStacks, kjeragStacks, victoriaStacks, cold,
     strategyId,
     skadiSkill,
+    cetsyrSkill,
     boardCount: boardUnits.length,
     maxPopulation,
     bondStatus,

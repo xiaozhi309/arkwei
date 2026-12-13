@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=ab670a399bb6" />
+  <link rel="stylesheet" href="./styles.css?v=e86d994fa292" />
 </head>
 <body class="aegir-page">
   <div id="app">
@@ -181,15 +181,15 @@
       </div>
     </div>
   </dialog>
-  <a class="btn feedback-open" href="https://github.com/xiaozhi309/arkwei/issues/new/choose" target="_blank" rel="noopener noreferrer">问题反馈</a>
+  <a id="feedback-open" class="btn feedback-open" href="https://github.com/xiaozhi309/arkwei/issues/new/choose" target="_blank" rel="noopener noreferrer">问题反馈</a>
 
-  <script data-db-source="./db-bundle.js?v=5dbeac2ad0cb">
+  <script data-db-source="./db-bundle.js?v=85377a608eba">
     const entry = document.createElement("script");
     if (location.protocol !== "file:" && new URLSearchParams(location.search).has("dev")) {
       entry.type = "module";
       entry.src = "./src/aegirApp.mjs";
     } else {
-      entry.src = "./aegir-bundle.js?v=9471762f40da";
+      entry.defer = true; entry.src = "./aegir-bundle.js?v=03f64257ca1d";
     }
     document.body.append(entry);
   </script>
